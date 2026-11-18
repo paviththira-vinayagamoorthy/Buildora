@@ -124,6 +124,10 @@ function BillingPage() {
   const [message, setMessage] = useState("");
   const [activated, setActivated] = useState(false);
 
+  const [showCancelConfirm, setShowCancelConfirm] = useState(false);
+  const [cancelingSubscription, setCancelingSubscription] = useState(false);
+
+
   const touchStartX = useRef(null);
   const verifiedSession = useRef(null);
 
@@ -238,8 +242,7 @@ function BillingPage() {
     };
   }, []);
 
-  // Load the selected organization's subscription.
-  // After Stripe redirects back, verify the Checkout Session.
+
   useEffect(() => {
     if (!organizationId) return;
 
@@ -407,6 +410,34 @@ function BillingPage() {
       setError(err.message);
       setLoading(false);
     }
+  
+  };
+
+  // Cancel recurring subscription
+  const cancelRecurringSubscription = async () => {
+    if (!organizationId || cancelingSubscription) return;
+
+    setCancelingSubscription(true);
+    setError("");
+    setMessage("");
+
+    try {
+      const result = await request(
+        `/billing/organizations/${organizationId}/cancel-subscription`,
+        { method: "POST" }
+      );
+
+      await loadSubscription(organizationId);
+
+      setMessage(
+        result.message || "Subscription cancellation scheduled."
+      );
+      setShowCancelConfirm(false);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setCancelingSubscription(false);
+    }
   };
 
   const moveCarousel = (direction) => {
@@ -415,6 +446,7 @@ function BillingPage() {
         (current + direction + PLANS.length) % PLANS.length
     );
   };
+
 
   const handleTouchStart = (event) => {
     touchStartX.current = event.touches[0].clientX;
@@ -539,6 +571,74 @@ function BillingPage() {
           </div>
         )}
 
+
+{subscription?.status === "canceling" && (
+  <div className="bd-cancel-notice" role="status">
+    Your subscription will not renew. Your current plan
+    remains available
+    {subscription.current_period_end
+      ? ` until ${formatDate(subscription.current_period_end)}.`
+      : " until the current billing period ends."}
+  </div>
+)}
+
+{showCancelConfirm && (
+  <div
+    className="bd-cancel-overlay"
+    role="presentation"
+    onClick={() => {
+      if (!cancelingSubscription) {
+        setShowCancelConfirm(false);
+      }
+    }}
+  >
+    <div
+      className="bd-cancel-dialog"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="bd-cancel-title"
+      onClick={(event) => event.stopPropagation()}
+    >
+      <h2 id="bd-cancel-title">
+        Cancel subscription?
+      </h2>
+
+      <p>
+        Auto-renewal will stop. You can continue using
+        your current plan until the paid billing period
+        ends. This does not issue a refund.
+      </p>
+
+      {error && (
+        <p role="alert" className="bd-cancel-error">
+          {error}
+        </p>
+      )}
+
+      <div className="bd-cancel-actions">
+        <button
+          type="button"
+          onClick={() => setShowCancelConfirm(false)}
+          disabled={cancelingSubscription}
+        >
+          Keep subscription
+        </button>
+
+        <button
+          type="button"
+          className="bd-cancel-danger"
+          onClick={cancelRecurringSubscription}
+          disabled={cancelingSubscription}
+        >
+          {cancelingSubscription
+            ? "Canceling…"
+            : "Confirm cancellation"}
+        </button>
+      </div>
+    </div>
+  </div>
+)}
+
         {verifying && (
           <div className="bd-message bd-verifying" role="status">
             <span className="bd-spinner" />
@@ -607,6 +707,7 @@ function BillingPage() {
             <span> / {plan.period}</span>
           </div>
 
+
 {plan.code === "subscription_1" && (
   <p className="bd-starter-note">
     One-time payment · Equivalent to Rs. 2,150/month
@@ -665,27 +766,47 @@ function BillingPage() {
                 {feature}
               </li>
             ))}
+          
           </ul>
         </article>
       );
     })}
   </div>
+
+  {/* Cancel subscription — outside pricing cards */}
+  {subscription?.status === "active" &&
+    ["subscription_2", "subscription_3", "subscription_4"].includes(
+      subscription.plan
+    ) && (
+      <div className="bd-cancel-section">
+        
+<button
+  type="button"
+  className="bd-cancel-trigger"
+  onClick={() => setShowCancelConfirm(true)}
+  disabled={loading || cancelingSubscription}
+>
+  <span className="bd-cancel-trigger-icon" aria-hidden="true">
+    ✕
+  </span>
+  <span>Cancel subscription</span>
+</button>
+
+      </div>
+    )}
+
 </section>
 
-        <footer className="bd-billing-footer">
-          <div className="bd-footer-features">
-            <span>✓ Secure Stripe checkout</span>
-            <span>✓ Transparent pricing</span>
-            <span>✓ Built for construction teams</span>
-          </div>
 
-          <p>
-            All prices are in Sri Lankan Rupees (LKR).
-            *Unlimited projects are subject to fair-use limits.
-            After subscription expiry, existing projects
-            remain available in read-only mode.
-          </p>
-        </footer>
+<footer className="bd-billing-footer">
+  <p>
+    All prices are in Sri Lankan Rupees (LKR).
+    {" "}*Unlimited projects are subject to fair-use limits.
+    {" "}After subscription expiry, existing projects
+    remain available in read-only mode.
+  </p>
+</footer>
+
       </div>
     </main>
   );

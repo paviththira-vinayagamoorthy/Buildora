@@ -950,3 +950,78 @@ async def stripe_webhook(
         "received": True,
         "event_type": event_type,
     }
+
+
+# ============================================================
+# CANCEL RECURRING SUBSCRIPTION AT PERIOD END
+# ============================================================
+
+@router.post("/organizations/{organization_id}/cancel-subscription")
+def cancel_subscription(
+    organization_id: int,
+    db: Session = Depends(get_db),
+    current_user=Depends(get_current_user),
+):
+    require_admin(db, organization_id, current_user.id)
+    sub = db.get(OrganizationSubscription, organization_id)
+
+    if sub is None or sub.plan_code not in (
+        "subscription_2", "subscription_3", "subscription_4"
+    ) or not sub.stripe_subscription_id:
+        raise HTTPException(
+            status_code=409,
+            detail="No recurring Stripe subscription is available to cancel.",
+        )
+
+    if subscription_state(sub) == "canceling":
+        return {
+            "message": "Subscription is already scheduled for cancellation.",
+            "status": "canceling",
+            "current_period_end": (
+                sub.current_period_end.isoformat()
+                if sub.current_period_end else None
+            ),
+        }
+
+    if subscription_state(sub) != "active":
+        raise HTTPException(
+            status_code=409,
+            detail="Only active recurring subscriptions can be canceled.",
+        )
+
+    stripe_config()
+    try:
+        stripe_sub = stripe.Subscription.modify(
+            sub.stripe_subscription_id,
+            cancel_at_period_end=True,
+        )
+        synced = sync_stripe_subscription(db, stripe_sub)
+
+        if synced.status != "canceling":
+            raise HTTPException(
+                status_code=502,
+                detail="Stripe did not confirm scheduled cancellation.",
+            )
+
+        db.commit()
+        db.refresh(synced)
+
+    except stripe.error.StripeError:
+        db.rollback()
+        raise HTTPException(
+            status_code=502,
+            detail="Stripe could not schedule cancellation. Try again later.",
+        )
+    except Exception:
+        db.rollback()
+        raise
+
+    return {
+        "message": "Auto-renewal canceled. Access continues until the paid period ends.",
+        "status": subscription_state(synced),
+        "current_period_end": (
+            synced.current_period_end.isoformat()
+            if synced.current_period_end else None
+        ),
+    }
+
