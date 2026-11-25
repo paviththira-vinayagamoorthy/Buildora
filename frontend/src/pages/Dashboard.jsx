@@ -1452,6 +1452,20 @@ if (
                       </p>
                     </div>
 
+
+{company.member_role === "qs" && (
+  <button
+    type="button"
+    className="bd-button"
+    onClick={() =>
+      navigate(`/organizations/${company.id}/members`)
+    }
+  >
+    Request Promotion
+    <ArrowRight size={16} aria-hidden="true" />
+  </button>
+)}
+
                     <button
                       type="button"
                       className="bd-text-button"
@@ -1947,6 +1961,20 @@ onManage={(action, project) => {
                           company.verification_status
                         ] || "Status unavailable"}
                       </span>
+
+
+{company.member_role === "qs" && (
+  <button
+    type="button"
+    className="bd-text-button"
+    onClick={() =>
+      navigate(`/organizations/${company.id}/members`)
+    }
+  >
+    Request Promotion
+    <ArrowRight size={15} aria-hidden="true" />
+  </button>
+)}
 
 
                       <button

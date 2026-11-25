@@ -129,6 +129,44 @@ def user_can_access_project(
 
     return project_membership is not None
 
+def get_effective_project_role(
+    db: Session,
+    project: Project,
+    user_id: int,
+):
+    # First check explicitly assigned project role
+    project_membership = get_project_membership(
+        db,
+        project.id,
+        user_id,
+    )
+
+    # QS assignment always takes priority
+    if (
+        project_membership
+        and project_membership.project_role == "qs"
+    ):
+        return "qs"
+
+    # Check organization admin role
+    organization_membership = get_organization_membership(
+        db,
+        project.organization_id,
+        user_id,
+    )
+
+    if (
+        organization_membership
+        and organization_membership.member_role
+        == "organization_admin"
+    ):
+        return "organization_admin"
+
+    # Other assigned project roles
+    if project_membership:
+        return project_membership.project_role
+
+    return None
 
 # =========================================================
 # CREATE PROJECT
@@ -586,6 +624,7 @@ class ProjectDeleteConfirmation(BaseModel):
     )
 
 
+
 def get_project_for_management(
     db: Session,
     project_id: int,
@@ -605,26 +644,23 @@ def get_project_for_management(
             detail="Project not found.",
         )
 
-    membership = get_organization_membership(
+    effective_role = get_effective_project_role(
         db,
-        project.organization_id,
+        project,
         current_user.id,
     )
 
-    if (
-        membership is None
-        or membership.member_role != "organization_admin"
-    ):
+    if effective_role != "organization_admin":
         raise HTTPException(
             status_code=403,
             detail=(
-                "Only an Organization Admin can "
-                "delete or archive this project."
+                "Only a Company Admin can manage this project. "
+                "Users assigned as QS have QS-only permissions "
+                "on that project."
             ),
         )
 
     return project
-
 
 # =========================================================
 # EDIT PROJECT

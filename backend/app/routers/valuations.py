@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session, selectinload
 
 from app.auth.dependencies import get_current_user
 from app.database import get_db
+from app.services.time_utils import naive_utc_now
 from app.models.boq import BOQ, BOQItem
 from app.models.valuation import Valuation, ValuationItem
 from app.schemas.valuation import (
@@ -584,7 +585,7 @@ def update_valuation_item(
         item.amount = amount
 
         valuation.total_amount = total
-        valuation.updated_at = datetime.utcnow()
+        valuation.updated_at = naive_utc_now()
 
         db.flush()
 
@@ -782,7 +783,7 @@ def publish_valuation(
                 "value before publishing.",
             )
 
-        now = datetime.utcnow()
+        now = naive_utc_now()
 
         valuation.total_amount = total
         valuation.status = "published"
@@ -890,7 +891,7 @@ def update_valuation_period(
 
         valuation.period_start = payload.period_start
         valuation.period_end = payload.period_end
-        valuation.updated_at = datetime.utcnow()
+        valuation.updated_at = naive_utc_now()
 
         db.flush()
 

@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session
 from app.auth.security import hash_password
 from app.config.settings import settings
 from app.database import get_db
+from app.services.time_utils import naive_utc_now
 
 from app.models.user import User
 from app.models.password_reset_token import PasswordResetToken
@@ -124,7 +125,7 @@ def forgot_password(
 
             return {"message": REQUEST_MESSAGE}
 
-        now = datetime.utcnow()
+        now = naive_utc_now()
 
         latest_request = (
             db.query(PasswordResetToken)
@@ -300,7 +301,7 @@ def reset_password(
             .first()
         )
 
-        now = datetime.utcnow()
+        now = naive_utc_now()
 
         if (
             user is None
@@ -317,7 +318,7 @@ def reset_password(
         )
 
         # Recheck expiry after password hashing.
-        changed_at = datetime.utcnow()
+        changed_at = naive_utc_now()
 
         if record.expires_at <= changed_at:
             raise invalid_link

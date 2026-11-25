@@ -998,22 +998,30 @@ export default function ProjectWorkspace() {
     (item) => String(item.user_id) === String(workspace?.user?.id)
   );
 
-  const isCompanyAdmin =
-    organizationMembership?.member_role === "organization_admin";
-
   const assignedRoles = [
     currentMember?.project_role,
     workspaceProject?.project_role,
     project?.project_role,
   ];
 
-  const projectRole = assignedRoles.includes("qs")
-    ? "qs"
-    : isCompanyAdmin
-      ? "organization_admin"
-      : assignedRoles.find(
-          (role) => role === "owner" || role === "building_owner"
-        ) || "";
+  const isAssignedQS = assignedRoles.includes("qs");
+
+  const isCompanyAdmin =
+  organizationMembership?.member_role === "organization_admin" &&
+  !isAssignedQS;
+
+const projectRole = isAssignedQS
+  ? "qs"
+  : isCompanyAdmin
+    ? "organization_admin"
+    : assignedRoles.find(
+        (role) => role === "owner" || role === "building_owner"
+      ) || "";
+
+const projectRoleLabel =
+  isAssignedQS && isCompanyAdmin
+    ? "Quantity Surveyor + Company Admin"
+    : roleLabel(projectRole);
 
   const showingCosts = COST_SECTIONS.some(
     ([id]) => id === activeTab
@@ -1634,7 +1642,7 @@ export default function ProjectWorkspace() {
 
       <div>
         <dt>Your role</dt>
-        <dd>{roleLabel(projectRole)}</dd>
+        <dd>{projectRoleLabel}</dd>
       </div>
 
       <div>

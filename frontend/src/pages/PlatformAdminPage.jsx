@@ -326,13 +326,13 @@ reviewDialogRef.current?.close();
           <h2>{company.name}</h2>
         </div>
 
-        <span
+<span
   className="pa-badge"
-  data-status={subscription.status}
+  data-status={company.verification_status}
 >
-          {STATUS_LABELS[company.verification_status] ||
-            company.verification_status}
-        </span>
+  {STATUS_LABELS[company.verification_status] ||
+    company.verification_status}
+</span>
       </header>
 
       {error && (

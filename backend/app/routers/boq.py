@@ -39,6 +39,7 @@ from app.schemas.boq import (
 
 from app.models.organization_subscription import OrganizationSubscription
 from app.routers.billing import can_write
+from app.services.time_utils import naive_utc_now
 
 
 router = APIRouter(
@@ -92,12 +93,45 @@ def get_project_membership(db, project_id, user_id):
     )
 
 
+
 def get_access_role(db, project, current_user):
     membership = get_project_membership(
         db,
         project.id,
         current_user.id,
     )
+
+    organization_membership = db.scalar(
+        select(OrganizationMember).where(
+            OrganizationMember.organization_id
+            == project.organization_id,
+            OrganizationMember.user_id == current_user.id,
+        )
+    )
+
+    # QS permission applies only to assigned projects.
+    if membership and membership.project_role == "qs":
+        return "qs"
+
+    # Company Admin permission applies across the company.
+    if (
+        organization_membership
+        and organization_membership.member_role
+        == "organization_admin"
+    ):
+        return "organization_admin"
+
+    if membership and membership.project_role in {
+        "owner",
+        "building_owner",
+    }:
+        return "building_owner"
+
+    raise HTTPException(
+        status.HTTP_403_FORBIDDEN,
+        "You do not have BOQ access to this project.",
+    )
+
 
     # Explicit project QS assignment takes priority.
     if membership and membership.project_role == "qs":
@@ -262,7 +296,7 @@ def recalculate_boq_total(db, boq):
         )
 
     boq.total_amount = total
-    boq.updated_at = datetime.utcnow()
+    boq.updated_at = naive_utc_now()
 
     db.add(boq)
     db.flush()
@@ -734,7 +768,7 @@ def publish_boq(
 
         boq.status = "published"
         boq.published_by = current_user.id
-        boq.published_at = datetime.utcnow()
+        boq.published_at = naive_utc_now()
 
         commit_changes(db)
         db.refresh(boq)

@@ -22,9 +22,17 @@ class Base(DeclarativeBase):
 
 
 def get_db():
-    db = SessionLocal()
+    connection = engine.connect()
+    # Keep a Session-bound external connection pinned across Session.commit().
+    db = SessionLocal(
+        bind=connection,
+        join_transaction_mode="control_fully",
+    )
 
     try:
         yield db
     finally:
-        db.close()
+        try:
+            db.close()
+        finally:
+            connection.close()

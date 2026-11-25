@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 
 from app.auth.dependencies import get_current_user
 from app.database import get_db
+from app.services.time_utils import naive_utc_now
 from app.models.site_update import SiteUpdate
 from app.routers.boq import (
     get_access_role,
@@ -79,7 +80,7 @@ def apply_fields(record, payload):
     record.progress_percentage = payload.progress_percentage
     record.issues = payload.issues or None
     record.next_steps = payload.next_steps or None
-    record.updated_at = datetime.utcnow()
+    record.updated_at = naive_utc_now()
 
 
 def save_update(db, record):
@@ -284,7 +285,7 @@ def publish_site_update(
 
         record.status = "published"
         record.published_by = current_user.id
-        record.published_at = datetime.utcnow()
+        record.published_at = naive_utc_now()
 
         return save_update(db, record)
 

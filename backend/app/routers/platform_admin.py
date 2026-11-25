@@ -48,6 +48,14 @@ from app.models.subscription_plan import SubscriptionPlan
 from app.models.organization_subscription import OrganizationSubscription
 
 from app.models.project import Project
+from app.services.admin_invariant import (
+    active_admin_invariant_lock,
+    current_admin_organization_ids,
+    ensure_another_active_admin,
+    lock_organizations,
+    lock_users,
+)
+from app.services.time_utils import naive_utc_now
 
 router = APIRouter(
     prefix="/platform-admin",
@@ -232,25 +240,53 @@ def update_platform_user_status(
     user_id: int,
     payload: PlatformUserStatusUpdate,
     db: Session = Depends(get_db),
+    current_admin: User = Depends(require_platform_admin),
 ):
-    user = db.get(User, user_id)
+    with active_admin_invariant_lock(db) as lock_state:
+        try:
+            users = lock_users(db, [current_admin.id, user_id])
+            actor = users.get(current_admin.id)
+            user = users.get(user_id)
 
-    if user is None:
-        raise HTTPException(status_code=404, detail="User not found.")
+            if actor is None or not actor.is_active or actor.system_role != "platform_admin":
+                raise HTTPException(
+                    status_code=403,
+                    detail="An active Platform Admin is required.",
+                )
+            if user is None:
+                raise HTTPException(status_code=404, detail="User not found.")
+            if user.system_role == "platform_admin":
+                raise HTTPException(
+                    status_code=403,
+                    detail="Platform Admin accounts cannot be changed here.",
+                )
 
-    if user.system_role == "platform_admin":
-        raise HTTPException(
-            status_code=403,
-            detail="Platform Admin accounts cannot be changed here.",
-        )
+            if not payload.is_active and user.is_active:
+                organization_ids = current_admin_organization_ids(
+                    lock_state["connection"],
+                    user.id,
+                )
+                lock_organizations(db, organization_ids)
+                for organization_id in organization_ids:
+                    ensure_another_active_admin(db, organization_id, user.id)
 
-    user.is_active = payload.is_active
-    db.commit()
+            user.is_active = payload.is_active
+            db.commit()
+            lock_state["committed"] = True
 
-    return {
-        "id": user_id,
-        "is_active": payload.is_active,
-    }
+            return {
+                "id": user_id,
+                "is_active": payload.is_active,
+            }
+        except HTTPException:
+            db.rollback()
+            raise
+        except Exception:
+            db.rollback()
+            raise HTTPException(
+                status_code=500,
+                detail="Unable to update user status.",
+            )
 # =========================================================
 # COMPANY DETAILS
 # =========================================================
@@ -467,7 +503,7 @@ def review_company_verification(
                     detail="Company registration file is unavailable.",
                 )
 
-        now = datetime.utcnow()
+        now = naive_utc_now()
 
         review = OrganizationVerificationReview(
             organization_id=organization.id,

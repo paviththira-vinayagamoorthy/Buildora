@@ -20,6 +20,7 @@ from app.schemas.certificate import (
     CertificateResponse,
     CertificateUpdate,
 )
+from app.services.time_utils import naive_utc_now
 
 
 logger = logging.getLogger(__name__)
@@ -134,7 +135,7 @@ def apply_deductions(certificate, payload):
     )
     certificate.net_payable = net_payable
     certificate.notes = payload.notes or None
-    certificate.updated_at = datetime.utcnow()
+    certificate.updated_at = naive_utc_now()
 
 
 def save_certificate(db, certificate):
@@ -427,7 +428,7 @@ def publish_certificate(
 
         certificate.status = "published"
         certificate.published_by = current_user.id
-        certificate.published_at = datetime.utcnow()
+        certificate.published_at = naive_utc_now()
 
         return save_certificate(db, certificate)
 

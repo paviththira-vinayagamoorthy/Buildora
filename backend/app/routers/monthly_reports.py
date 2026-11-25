@@ -28,6 +28,7 @@ import json
 from groq import APIError, Groq, RateLimitError
 
 from app.config.settings import settings
+from app.services.time_utils import naive_utc_now
 
 logger = logging.getLogger(__name__)
 
@@ -103,11 +104,11 @@ def apply_text_fields(report, payload):
     report.summary = payload.summary
     report.issues = payload.issues or None
     report.next_steps = payload.next_steps or None
-    report.updated_at = datetime.utcnow()
+    report.updated_at = naive_utc_now()
 
 
 def calculate_snapshot(db, report):
-    now = datetime.utcnow()
+    now = naive_utc_now()
     month_start = report.report_month
     month_end = next_month_start(month_start)
 
@@ -671,7 +672,7 @@ def publish_monthly_report(
 
         report.status = "published"
         report.published_by = current_user.id
-        report.published_at = datetime.utcnow()
+        report.published_at = naive_utc_now()
 
         return save_report(db, report)
 

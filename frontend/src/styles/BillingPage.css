@@ -1328,17 +1328,6 @@
   cursor: not-allowed;
 }
 
-.bd-billing .bd-cancel-notice {
-  max-width: 760px;
-  margin: -18px auto 30px;
-  padding: 14px 18px;
-  border-radius: 12px;
-  background: #eee8f2;
-  color: #392b43;
-  text-align: center;
-  line-height: 1.6;
-}
-
 /* Confirmation popup */
 
 .bd-cancel-overlay {
@@ -1515,8 +1504,79 @@
 }
 
 
+/* =========================================
+   BUILDORA BILLING - TOP LAYOUT FIX
+   ========================================= */
 
+/* Remove hidden header space */
+.bd-billing-header {
+  display: none;
+}
 
+/* Keep the page content neatly aligned */
+.bd-billing-content {
+  padding-top: 20px;
+}
 
+/* Current plan / status / expiry badges */
+.bd-plan-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  margin: 12px auto 16px;
+}
 
+/* Subscription cancellation message */
+.bd-cancel-notice {
+  width: min(100%, 850px);
+  margin: 0 auto 20px;
+  padding: 14px 20px;
+  text-align: center;
+  border-radius: 12px;
+}
+
+/* Pricing heading and cards */
+.bd-pricing-section {
+  margin-top: 0;
+  padding-top: 0;
+}
+
+.bd-grid-heading {
+  margin: 0 auto 26px;
+  text-align: center;
+}
+
+.bd-pricing-grid {
+  margin-top: 0;
+}
+
+/* Tablet */
+@media (max-width: 1024px) {
+  .bd-billing-content {
+    padding-top: 16px;
+  }
+}
+
+/* Mobile */
+@media (max-width: 768px) {
+  .bd-billing-content {
+    padding-top: 12px;
+  }
+
+  .bd-plan-summary {
+    gap: 8px;
+    margin: 12px auto;
+  }
+
+  .bd-cancel-notice {
+    padding: 12px 14px;
+    margin-bottom: 18px;
+  }
+
+  .bd-grid-heading {
+    margin-bottom: 20px;
+  }
+}
 

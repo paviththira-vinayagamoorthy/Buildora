@@ -29,6 +29,7 @@ import VerifyCompanyEmailPage from "./pages/VerifyCompanyEmailPage";
 import CompanyVerificationPage from "./pages/CompanyVerificationPage";
 import PlatformAdminPage from "./pages/PlatformAdminPage";
 import PasswordResetEntry from "./pages/PasswordResetEntry";
+import CompanyMembers from "./pages/CompanyMembers";
 
 /* =========================================================
    TOKEN
@@ -124,6 +125,16 @@ function App() {
             </ProtectedRoute>
           }
         />
+
+<Route
+  path="/organizations/:organizationId/members"
+  element={
+    <ProtectedRoute>
+      <CompanyMembers />
+    </ProtectedRoute>
+  }
+/>
+
 
         <Route
   path="/billing"

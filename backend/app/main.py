@@ -44,9 +44,14 @@ from app.routers import organization_email
 from app.models.password_reset_token import PasswordResetToken
 from app.routers import password_reset
 
+
 from app.models.variation import Variation
+from app.routers import member_roles
+from app.models.promotion_request import PromotionRequest
+from app.routers import promotion_requests
 
 Base.metadata.create_all(bind=engine)
+
 
 app = FastAPI(
     title="Buildora API",
@@ -57,6 +62,8 @@ app = FastAPI(
 origins = [
     "http://localhost:5173",
     "http://127.0.0.1:5173",
+    "https://buildora-kohl.vercel.app",
+    "https://buildora-99yp1gsv9-vinayagamoorthypaviththira-5685.vercel.app",
 ]
 
 app.add_middleware(
@@ -88,6 +95,8 @@ app.include_router(organization_email.router)
 app.include_router(password_reset.router)
 app.include_router(variations.router)
 app.include_router(billing.router)
+app.include_router(member_roles.router)
+app.include_router(promotion_requests.router)
 
 @app.get("/")
 def root():

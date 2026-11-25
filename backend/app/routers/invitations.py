@@ -25,6 +25,7 @@ from app.models.organization_member import OrganizationMember
 from app.models.project import Project
 from app.models.project_member import ProjectMember
 from app.models.user import User
+from app.services.time_utils import naive_utc_now
 
 from app.schemas.invitation import (
     InvitationCreate,
@@ -110,6 +111,42 @@ def require_organization_admin(
 
     return membership
 
+
+def require_project_admin_access(
+    db: Session,
+    organization_id: int,
+    project_id: int | None,
+    user_id: int,
+):
+    require_organization_admin(
+        db,
+        organization_id,
+        user_id,
+    )
+
+    if project_id is not None:
+        project = db.query(Project).filter(
+            Project.id == project_id,
+            Project.organization_id == organization_id,
+        ).first()
+
+        if project is None:
+            raise HTTPException(
+                status_code=404,
+                detail="Project not found.",
+            )
+
+        membership = get_project_membership(
+            db,
+            project_id,
+            user_id,
+        )
+
+        if membership and membership.project_role == "qs":
+            raise HTTPException(
+                status_code=403,
+                detail="QS-only access applies to this project.",
+            )
 
 def lock_organization(
     db: Session,
@@ -260,7 +297,7 @@ def build_invitation_link(
 def prepare_invitation_token(
     invitation: Invitation,
 ) -> str:
-    now = datetime.utcnow()
+    now = naive_utc_now()
     token = secrets.token_urlsafe(32)
 
     invitation.token_hash = token_hash(token)
@@ -307,7 +344,7 @@ def require_valid_token(
 
     if (
         invitation.expires_at is None
-        or invitation.expires_at <= datetime.utcnow()
+        or invitation.expires_at <= naive_utc_now()
     ):
         raise HTTPException(
             status_code=409,
@@ -370,7 +407,7 @@ def deliver_invitation(
         Invitation.status == "pending",
         Invitation.revoked_at.is_(None),
     ).update(
-        {"sent_at": datetime.utcnow()},
+        {"sent_at": naive_utc_now()},
         synchronize_session=False,
     )
 
@@ -422,6 +459,23 @@ def create_invitation(
             organization_id,
         )
         require_approved_company(organization)
+
+                # Project-specific QS role takes priority.
+        if invitation_data.project_id is not None:
+            assigned_membership = get_project_membership(
+                db,
+                invitation_data.project_id,
+                current_user.id,
+            )
+
+            if (
+                assigned_membership is not None
+                and assigned_membership.project_role == "qs"
+            ):
+                raise HTTPException(
+                    status_code=403,
+                    detail="QS-only access applies to this project.",
+                )
 
         ensure_email_configured()
 
@@ -641,7 +695,7 @@ def get_my_invitations(
             Invitation.status == "pending",
             Invitation.revoked_at.is_(None),
             Invitation.token_hash.is_not(None),
-            Invitation.expires_at > datetime.utcnow(),
+            Invitation.expires_at > naive_utc_now(),
             Organization.verification_status == "approved",
         )
         .order_by(
@@ -672,16 +726,17 @@ def resend_invitation(
             invitation_id,
         )
 
-        require_organization_admin(
+        require_project_admin_access(
             db,
             organization.id,
+            invitation.project_id,
             current_user.id,
         )
         require_approved_company(organization)
         require_pending(invitation)
         ensure_email_configured()
 
-        now = datetime.utcnow()
+        now = naive_utc_now()
 
         if invitation.last_send_attempt_at is not None:
             elapsed = (
@@ -907,7 +962,7 @@ def accept_invitation(
             )
 
         invitation.status = "accepted"
-        invitation.accepted_at = datetime.utcnow()
+        invitation.accepted_at = naive_utc_now()
 
         db.flush()
 
@@ -1019,7 +1074,7 @@ def revoke_invitation(
             )
 
         invitation.status = "revoked"
-        invitation.revoked_at = datetime.utcnow()
+        invitation.revoked_at = naive_utc_now()
         invitation.token_hash = None
 
         db.flush()

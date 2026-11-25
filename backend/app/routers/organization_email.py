@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 from app.auth.dependencies import get_current_user
 from app.config.settings import settings
 from app.database import get_db
+from app.services.time_utils import naive_utc_now
 
 from app.models.user import User
 from app.models.organization import Organization
@@ -174,7 +175,7 @@ def send_company_email_verification(
                 detail="Save your company email address first.",
             )
 
-        now = datetime.utcnow()
+        now = naive_utc_now()
 
         latest_request = (
             db.query(OrganizationEmailVerification)
@@ -262,7 +263,7 @@ def send_company_email_verification(
             OrganizationEmailVerification,
             record_id,
         )
-        record.sent_at = datetime.utcnow()
+        record.sent_at = naive_utc_now()
         db.commit()
 
         return {
@@ -372,7 +373,7 @@ def verify_company_email(
             .first()
         )
 
-        now = datetime.utcnow()
+        now = naive_utc_now()
 
         if (
             organization is None

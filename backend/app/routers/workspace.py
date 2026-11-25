@@ -224,6 +224,25 @@ def get_workspace_context(
     # -----------------------------------------------------
     # RESPONSE
     # -----------------------------------------------------
+        # -----------------------------------------------------
+    # MULTIPLE ROLE ACCESS
+    # -----------------------------------------------------
+    organization_admin_ids = {
+        org["id"]
+        for org in organizations
+        if org["member_role"] == "organization_admin"
+    }
+
+    qs_project_ids = [
+        project["id"]
+        for project in projects
+        if project["project_role"] == "qs"
+    ]
+
+    role_access = {
+        "organization_admin_ids": sorted(organization_admin_ids),
+        "qs_project_ids": qs_project_ids,
+    }
     return {
         "user": {
             "id": current_user.id,
@@ -236,6 +255,7 @@ def get_workspace_context(
             ),
         },
         "entry_type": entry_type,
+        "role_access": role_access,
         "next_action": next_action_map[entry_type],
         "organizations": organizations,
         "projects": projects,

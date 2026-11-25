@@ -15,6 +15,7 @@ from sqlalchemy import (
 from sqlalchemy.orm import relationship
 
 from app.database import Base
+from app.services.time_utils import naive_utc_now
 
 
 class Valuation(Base):
@@ -80,14 +81,14 @@ class Valuation(Base):
 
     created_at = Column(
         DateTime,
-        default=datetime.utcnow,
+        default=naive_utc_now,
         nullable=False,
     )
 
     updated_at = Column(
         DateTime,
-        default=datetime.utcnow,
-        onupdate=datetime.utcnow,
+        default=naive_utc_now,
+        onupdate=naive_utc_now,
         nullable=False,
     )
 

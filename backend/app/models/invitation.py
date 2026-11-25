@@ -12,6 +12,7 @@ from sqlalchemy import (
 from sqlalchemy.orm import relationship
 
 from app.database import Base
+from app.services.time_utils import naive_utc_now
 
 
 class Invitation(Base):
@@ -66,7 +67,7 @@ class Invitation(Base):
 
     created_at = Column(
         DateTime,
-        default=datetime.utcnow,
+        default=naive_utc_now,
         nullable=False,
     )
 

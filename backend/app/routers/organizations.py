@@ -29,6 +29,8 @@ from app.models.organization_verification_document import (
 from app.routers.organization_documents import (
     private_document_path,
 )
+from app.services.admin_invariant import active_admin_invariant_lock, lock_users
+from app.services.time_utils import naive_utc_now
 
 router = APIRouter(
     prefix="/organizations",
@@ -75,37 +77,43 @@ def create_organization(
             detail="Organization name is required.",
         )
 
-    organization = Organization(
-        name=name,
-        created_by=current_user.id,
-    )
+    with active_admin_invariant_lock(db) as lock_state:
+        try:
+            actor = lock_users(db, [current_user.id]).get(current_user.id)
+            if actor is None or not actor.is_active:
+                raise HTTPException(
+                    status_code=status.HTTP_403_FORBIDDEN,
+                    detail="An active user is required to create an organization.",
+                )
 
-    try:
-        db.add(organization)
+            organization = Organization(
+                name=name,
+                created_by=actor.id,
+            )
+            db.add(organization)
+            db.flush()
 
-        # Get organization ID before creating membership
-        db.flush()
-
-        admin_member = OrganizationMember(
-            organization_id=organization.id,
-            user_id=current_user.id,
-            member_role="organization_admin",
-        )
-
-        db.add(admin_member)
-
-        db.commit()
-        db.refresh(organization)
-
-        return organization
-
-    except Exception:
-        db.rollback()
-
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Unable to create organization.",
-        )
+            db.add(
+                OrganizationMember(
+                    organization_id=organization.id,
+                    user_id=actor.id,
+                    member_role="organization_admin",
+                )
+            )
+            db.flush()
+            response = OrganizationResponse.model_validate(organization)
+            db.commit()
+            lock_state["committed"] = True
+            return response
+        except HTTPException:
+            db.rollback()
+            raise
+        except Exception:
+            db.rollback()
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                detail="Unable to create organization.",
+            )
 
 
 # =========================================================
@@ -390,7 +398,7 @@ def update_organization_verification_details(
                 == organization_id,
                 OrganizationEmailVerification.invalidated_at.is_(None),
             ).update(
-                {"invalidated_at": datetime.utcnow()},
+                {"invalidated_at": naive_utc_now()},
                 synchronize_session=False,
             )
 
@@ -575,7 +583,7 @@ def submit_organization_verification(
             )
 
         # Schema requires declaration_accepted=True.
-        now = datetime.utcnow()
+        now = naive_utc_now()
 
         organization.declaration_accepted_at = now
         organization.submitted_at = now

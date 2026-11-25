@@ -14,6 +14,7 @@ from sqlalchemy import (
 from sqlalchemy.orm import relationship
 
 from app.database import Base
+from app.services.time_utils import naive_utc_now
 
 
 class OrganizationVerificationReview(Base):
@@ -66,7 +67,7 @@ class OrganizationVerificationReview(Base):
 
     reviewed_at = Column(
         DateTime,
-        default=datetime.utcnow,
+        default=naive_utc_now,
         server_default=text("CURRENT_TIMESTAMP"),
         nullable=False,
     )
