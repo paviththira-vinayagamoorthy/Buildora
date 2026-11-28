@@ -1,0 +1,17 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "rewrites": [
+    {
+      "source": "/(accept-invitation|billing|boq|certificates|dashboard|documents|invitation-auth|monthly-reports|payments|platform-admin|profile|project-overview|projects|reset-password|site-updates|valuations|verify-company-email)(/)?",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/organizations/([^/]+)/(members|verification)(/)?",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/projects/([^/]+)(/)?",
+      "destination": "/index.html"
+    }
+  ]
+}
